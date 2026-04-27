@@ -30,19 +30,28 @@ Resonance is three layers stacked on a deterministic core:
 
 ### System Diagram
 
-See [`diagrams/architecture.md`](diagrams/architecture.md) for the full Mermaid diagram. Compact view:
+```mermaid
+flowchart LR
+    USER([User])
+    UI[Streamlit UI<br/>tiles · presets · text]
+    AI{{Gemini}}
+    CATALOG[(Catalog<br/>Last.fm or CSV)]
+    ENGINE[Scoring Engine<br/>deterministic]
+    RESULTS[Top 5 cards<br/>+ AI rationale]
 
+    USER --> UI
+    UI -- free text --> AI
+    AI -- UserProfile --> ENGINE
+    UI -- tiles/preset --> ENGINE
+    CATALOG --> ENGINE
+    ENGINE --> AI
+    AI -- explanations --> RESULTS
+    RESULTS --> USER
 ```
-USER INPUT ─┬─ tiles/presets ─────────────────────────┐
-            └─ free-text ─→ Gemini.parse_profile ───→ │
-                                                      ▼
-LAST.FM top tracks ─→ Gemini.infer_features ─→ DETERMINISTIC SCORE → RANK
-                                                                       │
-                                          Gemini.explain ←─ top-5 ─────┘
-                                                  │
-                                                  ▼
-                                          UI RESULT CARDS
-```
+
+Three boxes do the work: the **UI** collects intent, the **engine** scores deterministically, and **Gemini** sits on the seams (parsing input in, writing rationale out). The catalog is live tracks when Last.fm is configured, otherwise the 18-song CSV.
+
+Full diagram + components table + data flow notes: [`diagrams/architecture.md`](diagrams/architecture.md).
 
 ### Required AI Feature: Reliability / Testing System
 
