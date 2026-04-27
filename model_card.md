@@ -76,8 +76,22 @@ I also ran a weight shift experiment where I halved the genre weight (2.0 to 1.0
 
 ---
 
-## 9. Personal Reflection  
+## 9. Personal Reflection
 
 Building this system taught me that recommenders are really just math rules applied to data — and those rules carry hidden opinions. Choosing to weight genre at 2.0 is a design decision that says "genre matters most," and that one choice shapes everything the user sees. It was surprising how much the results changed just from tweaking a single number.
 
 The edge case experiment was the most eye-opening. The system looked confident even when the input made no sense. That made me think about how real apps like Spotify might also produce recommendations that look good on the surface but are based on contradictory or incomplete signals. It made me realize that the people designing these scoring rules have a lot of invisible power over what listeners discover.
+
+Extending the CLI into the Resonance web app forced me to think about the seams between deterministic logic and probabilistic AI. The scoring engine is reproducible — same input, same output, every time. The Gemini layer (text parsing, feature inference, explanations) is not. I had to design every AI call site with a deterministic fallback so the app keeps working when the API is rate-limited, returns malformed JSON, or is offline entirely. That separation feels like the most useful thing I learned: AI isn't the system — it's a layer on top of a system that should still work without it.
+
+---
+
+## 10. AI Collaboration Reflection
+
+I used Claude (Sonnet 4.6 / Opus 4.7) throughout this project for design, scaffolding, and debugging. The collaboration was most valuable when I treated the AI as a pair-programmer to challenge, not an oracle to obey.
+
+**One helpful suggestion.** When I first wired the Gemini explanation call into `app.py`, I had it inside the result-rendering loop with no fallback — if the API errored mid-loop, the page would crash and the user would see nothing. The AI suggested moving the call into a try/except that returns the deterministic `explain_recommendation()` string on failure, and pre-computing all explanations *before* rendering so partial failure doesn't leave half-rendered cards. That fallback pattern (visible in `src/ai.py:163-194`) is the reason the app stays usable when Gemini is down or quota-blocked, and I generalized it to the other two AI call sites.
+
+**One flawed suggestion.** When I asked the AI how to handle the 429 quota error from Gemini's free tier, it suggested catching the error silently and returning `None`. I followed that advice initially — and the result was that users would type a vibe description, the parse silently failed, and the tiles would just not update. There was no signal that anything had gone wrong. I had to push back, define a `QuotaExceededError` so the UI layer could distinguish quota-exhaustion from other parse failures, and surface a real error message ("API quota exceeded — the free tier allows 20 requests/day. Try again tomorrow or use the tiles manually."). The lesson: when the AI suggests "fail silently," it's almost always wrong for a user-facing surface — the user needs to know *why* something didn't work.
+
+The broader pattern: AI is excellent at scaffolding (structure, imports, common patterns) and dangerous at error-handling judgment calls (where "graceful" often means "invisible"). I learned to read every except-block the AI wrote and ask "would the user know this happened? Should they?"

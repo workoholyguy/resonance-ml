@@ -56,7 +56,7 @@ def main() -> None:
     ]
 
     for name, prefs in profiles:
-        recommendations = recommend_songs(prefs, songs, k=5)
+        recommendations = recommend_songs(prefs, songs, k=10)
 
         # --- Header ---
         print("\n" + "=" * 60)
